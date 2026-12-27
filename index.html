@@ -30,19 +30,34 @@ small{display:block;color:var(--mut);margin-top:8px}
 #tapNow{font:600 18px LCMono,monospace;margin:6px 0 10px}
 #tapHit{width:100%;padding:28px;font-size:18px;background:var(--blue);color:#04111f;touch-action:manipulation}
 .track{height:8px;background:#1a1e2c;border-radius:9px;overflow:hidden;margin:10px 0}#bar{height:100%;width:0;background:var(--blue)}
+nav{max-width:980px;margin:0 auto 14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+@media(max-width:560px){nav button{padding:10px 8px}nav button b{font-size:13px}nav button span{font-size:11px}}
+#view3{width:100%;aspect-ratio:9/16;background:#000;border-radius:12px;display:block}
+nav button{text-align:left;padding:12px 14px;border-radius:12px;background:var(--panel)}
+nav button b{display:block;font:600 16px LCMono,monospace}nav button span{display:block;color:var(--mut);font-weight:400;font-size:12px;margin-top:2px}
+nav button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+#view2{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;display:block}
+@media(min-width:761px){body.v2 main{grid-template-columns:1fr 460px}}
+@media(max-width:760px){body.v2 .side{order:-1}}
 [hidden]{display:none!important}
 </style>
-<header><h1><b>const</b> <i>LirikCoding</i>()</h1><p>Lagu masuk, keluar video lirik gaya ngoding 9:16. Semua diproses di perangkatmu.</p></header>
+<header><h1><b>const</b> <i>LirikCoding</i>()</h1><p>Lagu masuk, keluar video lirik gaya ngoding. Semua diproses di perangkatmu.</p></header>
+<nav aria-label="Pilih gaya video">
+<button id="v1" aria-pressed="true"><b>v1 · Editor</b><span>9:16 · satu editor, kamera mengikuti ketikan</span></button>
+<button id="v2" aria-pressed="false"><b>v2 · Cinematic</b><span>16:9 · ganti adegan tiap baris, kilatan cahaya</span></button>
+<button id="v3" aria-pressed="false"><b>v3 · Code Space</b><span>9:16 · terbang 3D antar jendela kode, 60fps</span></button>
+</nav>
 <main>
 <div>
 <section><h2>// 1. audio</h2>
-<label id="drop">Pilih atau seret file MP3<input id="mp3" type="file" accept="audio/*,.mp3"></label>
+<label id="drop">Pilih atau seret file MP3 atau video<input id="mp3" type="file" accept="audio/*,video/*,.mp3,.mp4"></label>
 <small id="fname">Sekarang memakai musik dan lirik contoh.</small>
 <div class="row"><label>Mulai (detik)<input id="cA" type="number" min="0" step="0.1" value="0"></label><label>Selesai (detik)<input id="cB" type="number" min="0" step="0.1"></label></div>
 <small>Video TikTok biasanya 30–45 detik: potong di bagian reff.</small></section>
 <section><h2>// 2. lirik &amp; waktu</h2>
 <textarea id="lyr" spellcheck="false" aria-label="Lirik"></textarea>
 <small id="sync"></small>
+<small>Format: <b>[00:02.50]</b> di depan baris = mulai dinyanyikan · baris berisi waktu saja = lirik berhenti · baris kosong = bait baru.</small>
 <div class="row"><button id="tapStart">🎯 Sinkron ketuk</button><button id="auto">✨ Lirik otomatis (beta)</button><select id="lang" style="width:auto" aria-label="Bahasa lagu"><option value="indonesian">Indonesia</option><option value="english">Inggris</option><option value="malay">Melayu</option></select></div>
 <small id="autoNote">Lirik otomatis sering salah dengar kalau musiknya ramai. Cek hasilnya.</small>
 <div id="tapBox" hidden><div id="tapCount"></div><div id="tapNow"></div><button id="tapHit">KETUK saat baris ini mulai dinyanyikan</button><div class="row" style="justify-content:center"><button id="tapGap">Jeda vokal</button><button id="tapDone">Simpan</button></div><small><span id="tapTime"></span> · di komputer bisa pakai tombol Spasi</small></div>
@@ -52,6 +67,8 @@ small{display:block;color:var(--mut);margin-top:8px}
 </div>
 <div class="side">
 <canvas id="view" width="540" height="960" aria-label="Pratinjau video"></canvas>
+<canvas id="view2" width="960" height="540" aria-label="Pratinjau video v2" hidden></canvas>
+<canvas id="view3" width="540" height="960" aria-label="Pratinjau video v3" hidden></canvas>
 <div class="ctl"><button id="play">▶ Putar</button><input id="seek" type="range" min="0" step="0.05" value="0" aria-label="Posisi"><span id="clock"></span></div>
 <div class="row" style="margin:0 0 8px"><select id="res" aria-label="Resolusi"><option value="1080">HD 1080×1920 · 30fps · MP4</option><option value="720">720×1280 (HP lemah)</option></select></div>
 <button class="main" id="dl">⬇ Buat &amp; unduh video HD</button>
@@ -2253,6 +2270,602 @@ class Renderer{
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
 }
+/* ===== LirikCoding v2: cinematic 16:9 (terpisah dari v1) ===== */
+const C2={w:'#e9ecff',g:'#8f97c9',y:'#ffce45',o:'#ff9f43',c:'#3ff3f0',m:'#ff58f0',p:'#b58cff',b:'#6fb2ff',gr:'#8be08b'};
+const F2=(s,w)=>`${w||400} ${s}px LCMono, 'Cascadia Code', monospace`;
+const rnd2=n=>{const x=Math.sin(n*91.7+13.13)*43758.5453;return x-Math.floor(x)};
+const cap2=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const words2=t=>t.trim().split(/\s+/).filter(Boolean);
+/* bentuk lirik untuk tiap adegan */
+const STYLE2=[
+  {col:'c',join:w=>{const h=Math.ceil(w.length/2),a=w.slice(0,h).map(cap2).join('')+(w.length>1?'':''),b=w.slice(h).map(cap2).join('');return b?a+'\n'+b:a}},
+  {col:'c',join:w=>w.map(cap2).join('.')},
+  {col:'m',join:w=>{const h=Math.ceil(w.length/2);return[w.slice(0,h),w.slice(h)].filter(a=>a.length).map(a=>a.map(cap2).join('')).join('.')}},
+  {col:'c',join:w=>w.map(cap2).join('_')},
+  {col:'m',join:w=>'<'+w.map(cap2).join('.')+'>'},
+  {col:'c',join:w=>w.map(cap2).join('-')},
+  {col:'c',join:w=>w.join(' ').toUpperCase()},
+  {col:'c',join:w=>w.map(cap2).join('>')},
+];
+function buildDoc2(lyrics,meta){
+  const shots=lyrics.map((L,i)=>{
+    const style=i%STYLE2.length, w=words2(L.text), text=STYLE2[style].join(w);
+    const span=Math.max(.3,L.end-L.start), typeDur=Math.min(span*.82,text.length*.13);
+    return{i,style,text,col:STYLE2[style].col,start:L.start,end:L.end,t0:L.start+.08,td:Math.max(.2,typeDur)};
+  });
+  shots.forEach((s,i)=>{s.from=i?s.start-.12:0;s.to=i+1<shots.length?shots[i+1].start-.12:null});
+  const last=shots[shots.length-1];
+  return{shots,outro:last?Math.max(last.t0+last.td+.7,last.end):0,file:meta.file||'untukKamu.ts',project:meta.project||'LIRIK CODING',fn:meta.fn||'untukKamu'};
+}
+
+/* kode pengisi (buatan sendiri) */
+const FILL2=[
+ [['auto ','o'],['tempo = song.','w'],['detect_bpm','y'],['(samples, ','w'],['44100','m'],[');','w']],
+ [['for ','o'],['(','w'],['int64_t ','y'],['i = ','w'],['0','m'],['; i < frames.','w'],['size','y'],['(); ++i) {','w']],
+ [['    mixer.','w'],['push','y'],['(channel[i] * ','w'],['gain_','b'],[', pan_);','w']],
+ [['config.','w'],['set','y'],['(','w'],['"audio.vocal.reverb.decay"','gr'],[', ','w'],['12','m'],[');','w']],
+ [['std::vector','y'],['<','w'],['float','o'],['> window(','w'],['fft_size_','b'],[');','w']],
+ [['file.','w'],['write','y'],['(','w'],['reinterpret_cast','o'],['<','w'],['const char','o'],['*>(&rate), ','w'],['sizeof','o'],['(rate));','w']],
+ [['if ','o'],['(!playlist.','w'],['contains','y'],['(track_id)) ','w'],['return ','o'],['false','m'],[';','w']],
+ [['logger.','w'],['info','y'],['(','w'],['"chorus ready, bars={}"','gr'],[', bars);','w']],
+ [['const ','o'],['auto','o'],['& verse = lyrics.','w'],['at','y'],['(index % lyrics.','w'],['size','y'],['());','w']],
+ [['return ','o'],['std::','w'],['clamp','y'],['(level, ','w'],['-1.0f','m'],[', ','w'],['1.0f','m'],[');','w']],
+ [['// sinkronkan ketukan dengan baris berikutnya','g']],
+ [['template ','o'],['<','w'],['typename ','o'],['T> ','y'],['struct ','o'],['Melody','y'],[' { T note; T hold; };','w']],
+];
+function code2(g,x,y,seed,size,alpha){
+  const l=FILL2[Math.floor(rnd2(seed)*FILL2.length)];g.font=F2(size);
+  let px=x;g.globalAlpha=alpha;for(const[s,c]of l){g.fillStyle=C2[c];g.fillText(s,px,y);px+=g.measureText(s).width}g.globalAlpha=1;
+}
+function filler2(g,seed,skip,x0,lh=38,size=22,alpha=.72){
+  for(let r=-18;r<32;r++){
+    const y=360+r*lh;if(skip.includes(r))continue;
+    const ind=Math.floor(rnd2(seed+r*3)*4)*30;
+    code2(g,x0-760+ind,y,seed+r*7+100,size,alpha*.6);
+    code2(g,x0+ind,y,seed+r,size,alpha);
+    code2(g,x0+900+ind,y,seed+r*5+7,size,alpha*.7);
+  }
+}
+function seq2(g,x,y,parts,size,w){g.font=F2(size,w);for(const[s,c]of parts){g.fillStyle=C2[c];g.fillText(s,x,y);x+=g.measureText(s).width}return x}
+/* lirik menyala + kursor _ */
+function lyric2(g,s,x,y,size,n,t,col,z){
+  g.font=F2(size,600);const part=s.slice(0,n);
+  g.save();g.shadowColor=C2[col];g.shadowBlur=22*z;g.fillStyle=C2[col];g.fillText(part,x,y);g.shadowBlur=8*z;g.fillText(part,x,y);
+  const w=g.measureText(part).width;if(n<s.length||Math.floor(t*2.5)%2===0)g.fillText('_',x+w+2,y);g.restore();
+  return g.measureText(s).width;
+}
+function icon2(g,x,y,s,c){g.fillStyle=C2[c];g.fillRect(x,y-9,16,18);g.fillStyle='#0a0a3a';g.font=F2(12,600);g.fillText(s,x+4,y+1)}
+
+/* 8 adegan. tiap adegan menggambar layar dan mengembalikan titik fokus {x,y,w} lirik */
+const SCENES2=[
+ /* explorer file */
+ (g,S,n,t,z,D)=>{
+   const [a,b='']=S.text.split('\n');
+   filler2(g,S.i*11,[],990,38,22,.6);
+   g.fillStyle='#08083a';g.fillRect(-900,-700,1840,2100);
+   const tree=['1_fetch_melody.py','2_fetch_harmony.py','3_fetch_rhythm.py','vocal_pipeline.py',null,null,'pipeline_config.yaml','› mixing','4_build_chorus.py','5_build_bridge.py','› mastering','Limiter.hpp','Equalizer.hpp','Compressor.hpp','Reverb.hpp','› release','Publisher.hpp','Metadata.hpp'];
+   for(let i=-8;i<24;i++){const k=((i%tree.length)+tree.length)%tree.length,y=200+i*44,s=tree[k];
+     g.font=F2(22);g.fillStyle=C2.g;g.fillText(String(216+i),900,y);
+     if(i===4||i===5)continue;if(!s)continue;
+     const folder=s[0]==='›';if(!folder)icon2(g,70,y,s.endsWith('hpp')?'h':s.endsWith('py')?'p':'y',s.endsWith('hpp')?'b':'y');
+     g.font=F2(23);g.fillStyle=folder?C2.y:C2.w;g.globalAlpha=.75;g.fillText(s,folder?46:98,y);g.globalAlpha=.8;g.fillStyle=C2.gr;g.fillText(folder?'M':'A',720,y);g.globalAlpha=1;}
+   [['#',0,'c'],['#',1,'m']].forEach(([_,i,c])=>{const s=i?b:a;if(!s)return;const y=200+(4+i)*44;icon2(g,70,y,'h',c);
+     const k=i?n-a.length-1:n;if(k>0||!i)lyric2(g,s,98,y,31,Math.max(0,k),t,c,z);});
+   g.font=F2(31,600);return{x:98,y:200+4.5*44,w:Math.max(g.measureText(a).width,g.measureText(b).width)};
+ },
+ /* string di kode C++ */
+ (g,S,n,t,z)=>{
+   const keys=['mix.vocal.gain','mix.vocal.reverb','mix.drums.kick','mix.drums.snare.tail','mix.bass.drive','master.limiter.ceiling','master.width'];
+   keys.forEach((k,i)=>seq2(g,120,360-(keys.length-i)*40,[['config_.','w'],['add','y'],['(','w'],['"pipeline"','gr'],[', ','w'],[`"features.${k}"`,'gr'],[', ','w'],[String(9+i*3),'m'],[');','w']],24));
+   const x=seq2(g,120,360,[['config_.','w'],['add','y'],['(','w'],['"pipeline"','gr'],[', "','w']],24);
+   const w=lyric2(g,S.text,x,360,30,n,t,S.col,z);seq2(g,x+w+24,360,[['");','w']],24);
+   seq2(g,120,420,[['};','y']],24);
+   seq2(g,120,500,[['std::vector','y'],['("pipeline", "features.statistical.rolling_window")','g']],24);
+   filler2(g,S.i*13,[-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4],980,38,22,.6);
+   return{x,y:360,w};
+ },
+ /* penugasan */
+ (g,S,n,t,z)=>{
+   const L=[['verse = lyrics.','slice','(0, start, end)'],['chorus = notes.','index_select','(0, hook)'],['bridge = chords.','index_select','(0, turn)'],['old_tempo = drums.','index_select','(0, bar)']];
+   L.forEach((l,i)=>seq2(g,150,360-(4-i)*38,[['auto ','o'],['mb_'+l[0],'w'],[l[1],'y'],[l[2]+';','w']],24));
+   const x=seq2(g,150,360,[['auto ','o'],['mb_returns = ','w']],24);
+   const w=lyric2(g,S.text,x,360,30,n,t,S.col,z);seq2(g,x+w+30,360,[['(0, mb_indices);','g']],24);
+   [['new_hook = voice_->','getLogProb','(mb_states);'],['mb_values = synth_->','forward','(mb_states);'],['ratio = torch::','exp','(mb_new - mb_old);'],['surr1 = ratio * mb_gain.','unsqueeze','(-1);'],['surr2 = torch::','clamp','(ratio, 0.8, 1.2);']]
+     .forEach((l,i)=>seq2(g,150,398+i*38,[['auto ','o'],[l[0],'w'],[l[1],'y'],[l[2],'w']],24));
+   filler2(g,S.i*17,[-4,-3,-2,-1,0,1,2,3,4,5],980,38,22,.6);
+   return{x,y:360,w};
+ },
+ /* kode miring */
+ (g,S,n,t,z)=>{
+   for(let i=-14;i<20;i++){if(i===0)continue;seq2(g,100+(i%2)*14,360+i*40,[['file.','w'],['write','y'],['(','w'],['reinterpret_cast','o'],['<','w'],['const char','o'],['*>(&','w'],[['ar_size','ma_size','key_size','data_size'][(i+40)%4],'b'],['), sizeof(int64_t));','w']],25);}
+   const x=seq2(g,100,360,[['int64_t ','y'],['ma_size = ','w']],25);
+   const w=lyric2(g,S.text,x,360,32,n,t,S.col,z);seq2(g,x+w+26,360,[['.','w'],['size','y'],['();','w']],25);
+   filler2(g,S.i*19,Array.from({length:50},(_,i)=>i-18),1040,38,22,.6);
+   for(let r=-14;r<20;r++)code2(g,-760,360+r*40,S.i*5+r,22,.5);
+   return{x,y:360,w};
+ },
+ /* template tensor */
+ (g,S,n,t,z)=>{
+   seq2(g,120,160,[['std::tuple','y'],['<torch::Tensor, torch::Tensor, torch::Tensor>','w']],24);
+   seq2(g,120,198,[['extractChorus','y'],['(','w'],['const ','o'],['std::vector<Note>& notes) {','w']],24);
+   seq2(g,150,236,[['size_t ','y'],['n = notes.','w'],['size','y'],['();','w']],24);
+   ['open','high','low'].forEach((k,i)=>seq2(g,150,274+i*38,[['auto ','o'],[k+' = torch::','w'],['zeros','y'],['({','w'],['static_cast','o'],['<long>(n)}, opts);','w']],24));
+   const x=seq2(g,150,388,[['auto ','o'],['Hati = torch::','w'],['zeros','y'],['({ ','w']],24);
+   const w=lyric2(g,S.text,x,388,29,n,t,S.col,z);seq2(g,x+w+24,388,[['(n)}, opts);','w']],24);
+   ['close','volume','open_a','high_a','low_a','close_a'].forEach((k,i)=>seq2(g,150,426+i*38,[['auto ','o'],[k+' = '+(i<2?'torch::zeros':'notes.accessor<double, 1>')+'();','w']],24));
+   filler2(g,S.i*23,Array.from({length:14},(_,i)=>i-6),1080,38,22,.55);
+   return{x,y:388,w};
+ },
+ /* output build */
+ (g,S,n,t,z,D)=>{
+   const h=(s,y,c)=>seq2(g,140,y,[[s,c||'w']],25,600);
+   h('-- ====================================================',130);h('-- '+D.project+' Build Configuration',168);h('-- ====================================================',206);
+   h('-- Build type: Release',252);h('-- C++ compiler: /usr/bin/c++',290);h('-- C++ standard: C++17',328);
+   const x=seq2(g,140,366,[['-- C++ flags: ','w']],25,600);const w=lyric2(g,S.text,x,366,29,n,t,S.col,z);seq2(g,x+w+40,366,[['-fopenmp','w']],25,600);
+   ['-- Audio libraries: portaudio;sndfile;/usr/lib/libfftw3.so','-- Synth CXX flags: -O3','-- GPU Backend: ENABLED','-- OpenMP: ENABLED','-- ====================================================','-- Configuring done (1.4s)','-- Generating done (0.2s)','-- Build files have been written to: /app/build','[ 12%] Building CXX object src/Mixer.cpp.o','[ 37%] Building CXX object src/Vocal.cpp.o','[ 64%] Linking CXX static library libchorus.a'].forEach((s,i)=>h(s,404+i*38));
+   for(let r=-12;r<0;r++)code2(g,140,100+r*38,S.i+r,22,.55);
+   return{x,y:366,w};
+ },
+ /* log terminal */
+ (g,S,n,t,z,D)=>{
+   g.strokeStyle='#3a3aa8';g.lineWidth=3;g.beginPath();g.moveTo(-900,205);g.lineTo(2400,205);g.stroke();
+   seq2(g,100,160,[['$ docker ','w'],['start -ai lirik_studio','c']],26,600);
+   seq2(g,100,270,[['src/ingestion/'+D.file.replace(/\.\w+$/,'')+'.py','w']],26,600);
+   seq2(g,100,318,[['app:<module>:41 - ','c']],25,600);g.font=F2(25,600);const x=100+g.measureText('app:<module>:41 - ').width;
+   const w=lyric2(g,S.text,x,318,30,n,t,S.col,z);
+   [['mixer:__init__:122 - ','Database lagu disimpan: sqlite:///studio.db','w'],['voice:__init__:462 - ','Autotune not available','y'],['voice:__init__:477 - ','ReverbNet not available: No module named reverb','y'],['app:run_pipeline:786 - ','Starting full song pipeline','w'],['app:send_alert:214 - ','Alert: chorus incoming','p'],['app:send_alert:231 - ','Listener connected','p'],['mixer:render:88 - ','Rendering 48000 Hz stereo','w'],['mixer:render:93 - ','Peak -1.2 dBFS','gr']]
+     .forEach((l,i)=>seq2(g,100,362+i*44,[[l[0],'c'],[l[1],l[2]]],25,600));
+   for(let r=-14;r<-1;r++)code2(g,100,120+r*40,S.i+r*3,22,.45);
+   return{x,y:318,w};
+ },
+ /* jendela IDE */
+ (g,S,n,t,z,D)=>{
+   let x=110;for(const s of['File','Edit','Selection','View','Go','Run','Terminal','Help','⊘ Prettier']){g.font=F2(24,600);g.fillStyle=C2.w;g.fillText(s,x,190);x+=g.measureText(s).width+44;}
+   x=170;for(const[s,c]of[['SongAdapter.hpp','b'],['ChorusModel.hpp','p'],[D.file,'y'],['VocalBuilder.hpp','b']]){icon2(g,x,262,'h',c);g.font=F2(24);g.fillStyle=C2[c];g.fillText(s,x+28,262);x+=g.measureText(s).width+90;}
+   g.strokeStyle=C2.w;g.lineWidth=4;g.beginPath();g.arc(92,370,15,0,7);g.moveTo(103,382);g.lineTo(118,398);g.stroke();
+   g.fillStyle=C2.y;g.beginPath();g.arc(105,292,18,0,7);g.arc(100,460,18,0,7);g.fill();g.fillStyle='#000';g.font=F2(18,600);g.fillText('5',100,293);g.fillText('9+',90,461);
+   const w=lyric2(g,S.text,190,338,31,n,t,S.col,z);
+   for(let i=0;i<14;i++){const y=384+i*40;g.font=F2(25);g.fillStyle=C2.g;g.fillText(String(82+i),195,y);code2(g,300+Math.floor(rnd2(S.i+i)*3)*40,y,S.i*3+i,23,.9);}
+   for(let r=-12;r<0;r++)code2(g,200,130+r*40,S.i+r,22,.5);
+   for(let r=-10;r<24;r++){code2(g,1150,300+r*40,S.i*9+r,22,.55);code2(g,-720,300+r*40,S.i*7+r,22,.4);}
+   return{x:190,y:338,w};
+ },
+];
+/* dinding kode penutup */
+function wall2(g,D){
+  for(let col=-5;col<6;col++){
+    const X=640+col*560-280;g.fillStyle=col%2?'#0c0c46':'#0a0a3c';g.fillRect(X-14,-1400,546,3600);
+    g.save();g.beginPath();g.rect(X-10,-1400,530,3600);g.clip();
+    for(let r=-46;r<52;r++){if(rnd2(col*31+r)<.1)continue;code2(g,X+Math.floor(rnd2(col+r*9)*3)*22,360+r*30,col*101+r,17,.85);}
+    g.restore();
+  }
+}
+const ease2=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const inout3=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const dInout3=x=>x<.5?12*x*x:3*Math.pow(-2*x+2,2);
+/* [zoom, rotasi(deg), tiltX, tiltY] per adegan */
+const CAM2=[[1.55,-1,-.08,.03],[1.45,3,.07,-.03],[1.4,0,-.05,.05],[1.5,-19,.10,.04],[1.35,2,.09,-.02],[1.5,0,-.02,.02],[1.55,5,-.10,.03],[1.6,4,.08,-.04]];
+/* jenis transisi: geser (dx,dy dalam lebar layar), zoom (log), putar (deg) */
+const TRANS2=[
+  {dx:-.85,dy:0,zo:.15,zi:-.15,r:7},   /* geser kiri */
+  {dx:0,dy:0,zo:.95,zi:-.75,r:5},      /* tembus zoom */
+  {dx:0,dy:-.9,zo:.1,zi:-.1,r:-6},     /* geser naik */
+  {dx:0,dy:0,zo:-.6,zi:.7,r:26},       /* putar */
+  {dx:.85,dy:0,zo:.15,zi:-.15,r:-7},   /* geser kanan */
+];
+/* daftar adegan + dinding penutup, beserta setengah durasi tiap transisi */
+function timeline2(D,dur){
+  const list=D.shots.map(s=>({shot:s,at:s.from}));
+  if(D.shots.length&&D.outro<dur-1)list.push({wall:true,at:D.outro});
+  list.forEach((e,i)=>{
+    if(!i){e.h=0;return}
+    const before=e.at-list[i-1].at, after=(i+1<list.length?list[i+1].at:dur)-e.at;
+    e.h=Math.max(.16,Math.min(.46,Math.min(before,after)*.34));
+  });
+  return list;
+}
+/* gambar satu adegan. tr = gerak tambahan selama transisi (kontinu) */
+function drawScene2(g,D,E,t,W,H,tr){
+  const k=W/1280;
+  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
+  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#14146a');bg.addColorStop(.5,'#0b0b46');bg.addColorStop(1,'#070726');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);g.textBaseline='middle';g.textAlign='left';
+  const place=(zoom,rot,fx,fy)=>{const z=zoom*Math.exp(tr.z)*k;g.translate(W*(.5+tr.dx),H*.52+W*tr.dy*.5625);g.rotate((rot+tr.r)*Math.PI/180);g.scale(z,z);g.translate(-fx,-fy);return z};
+  if(E.wall){
+    const q=ease2((t-E.at+E.h)/2.4);
+    place(1.05-.66*q,7-7*q,640,360);wall2(g,D);
+    return[.05*(1-q),.04*q];
+  }
+  const S=E.shot, len=S.text.length;
+  const n=Math.max(0,Math.min(len,Math.floor((t-S.t0)/S.td*len)+(t>=S.t0?1:0)));
+  const [bz,br,tx,ty]=CAM2[S.style];
+  /* ukur posisi lirik */
+  g.save();g.globalAlpha=0;const F=SCENES2[S.style](g,S,n,t,0,D);g.restore();g.globalAlpha=1;
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const age=Math.max(-.6,t-S.from), drift=6*(1-Math.exp(-age/6));
+  const fit=Math.min(bz,1280*.7/(F.w+90));
+  /* kemajuan halus (tidak meloncat per huruf) */
+  const prog=ease2((t-S.t0)/(S.td+.35));
+  const z=place(fit*(1+drift*.024), br+Math.sin(t*.7+S.i)*.55+drift*(br>0?-.3:.3), F.x+F.w*(.37+.13*prog), F.y+(S.style===0?10:0));
+  SCENES2[S.style](g,S,n,t,z,D);
+  return[tx,ty];
+}
+/* keadaan transisi pada waktu t */
+function state2(list,t){
+  let i=0;
+  for(let j=1;j<list.length;j++)if(t>=list[j].at-list[j].h)i=j;
+  const E=list[i];
+  if(i&&t<E.at+E.h){const p=(t-(E.at-E.h))/(2*E.h);return{a:list[i-1],b:E,p,i}}
+  return{a:E,b:null,p:0,i};
+}
+class Renderer2{
+  constructor(canvas){
+    this.cv=canvas;
+    this.src=document.createElement('canvas');this.g=this.src.getContext('2d',{alpha:false});
+    this.srcB=document.createElement('canvas');this.gB=this.srcB.getContext('2d',{alpha:false});
+    const gl=this.gl=canvas.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
+    if(!gl){this.flat=canvas.getContext('2d');return;}
+    const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+    const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS2));gl.linkProgram(pr);gl.useProgram(pr);
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+    this.u={};['res','tilt','velA','velB','zv','rv','mixv','fade','time','leak','lt','hue','tex','texB'].forEach(n=>this.u[n]=gl.getUniformLocation(pr,n));
+    this.tx=[0,1].map(unit=>{const tx=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tx);
+      [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);return tx});
+    gl.uniform1i(this.u.tex,0);gl.uniform1i(this.u.texB,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  }
+  size(w,h){if(this.cv.width!==w||this.cv.height!==h||this.src.width!==w||this.src.height!==h||this.srcB.width!==w){this.cv.width=this.src.width=this.srcB.width=w;this.cv.height=this.src.height=this.srcB.height=h;}}
+  draw(D,_cam,t,dur){
+    const W=this.cv.width,H=this.cv.height, list=timeline2(D,dur);
+    if(!list.length){this.g.fillStyle='#0b0b46';this.g.fillRect(0,0,W,H);list.push({wall:true,at:0,h:0});}
+    const st=state2(list,t);
+    const none={dx:0,dy:0,z:0,r:0};
+    let trA=none,trB=none,velA=[0,0],velB=[0,0],zv=0,rv=0,mix=0,leak=0,lt=t,hue=0;
+    if(st.b){
+      const T=TRANS2[(st.i-1)%TRANS2.length], p=st.p, e=inout3(p), rest=1-e;
+      /* A keluar dan B masuk bergerak searah dengan satu kurva: tidak ada henti/loncat */
+      trA={dx:T.dx*e,dy:T.dy*e,z:T.zo*e,r:T.r*e};
+      trB={dx:-T.dx*rest,dy:-T.dy*rest,z:T.zi*rest,r:-T.r*rest};
+      mix=ease2((p-.28)/.44);
+      /* motion blur sebanding kecepatan (shutter ~ 1/60) */
+      const sp=dInout3(p)/(2*st.b.h)/60, cl=(v,m)=>Math.max(-m,Math.min(m,v));
+      velA=velB=[cl(-T.dx*sp,.11),cl(T.dy*sp*.9,.11)];
+      zv=cl((Math.abs(T.zo)+Math.abs(T.zi))*.5*sp,.09);rv=cl(T.r*sp*Math.PI/180,.07);
+      if(st.i%2===0||st.b.wall){const s=Math.sin(Math.PI*p);leak=s*s*.82;hue=st.i%6===4?2:0;lt=2.3*st.i+p*.45;}
+    }
+    /* kilatan pembuka dan penutup, naik-turun halus */
+    if(t<1.1){leak=1.05*(1-ease2(t/1.1));hue=1;lt=.4+t*.35;}
+    if(dur-t<1.3){const q=ease2(1-(dur-t)/1.3);leak=Math.max(leak,q*1.15);hue=1;lt=5+q*.4;}
+    let tilt=drawScene2(this.g,D,st.a,t,W,H,trA);
+    if(st.b){const tb=drawScene2(this.gB,D,st.b,t,W,H,trB),e=inout3(st.p);tilt=[tilt[0]+(tb[0]-tilt[0])*e,tilt[1]+(tb[1]-tilt[1])*e];}
+    const gl=this.gl;
+    if(!gl){this.flat.drawImage(this.src,0,0);if(mix>0){this.flat.globalAlpha=mix;this.flat.drawImage(this.srcB,0,0);this.flat.globalAlpha=1;}return;}
+    gl.viewport(0,0,W,H);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.tx[0]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,this.src);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.tx[1]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,st.b?this.srcB:this.src);
+    gl.uniform2f(this.u.res,W,H);gl.uniform2f(this.u.tilt,tilt[0],tilt[1]);gl.uniform2f(this.u.velA,velA[0],velA[1]);gl.uniform2f(this.u.velB,velB[0],velB[1]);
+    gl.uniform1f(this.u.zv,zv);gl.uniform1f(this.u.rv,rv);gl.uniform1f(this.u.mixv,mix);
+    gl.uniform1f(this.u.fade,ease2((dur-t)/.55));gl.uniform1f(this.u.time,(t*7.13)%1);
+    gl.uniform1f(this.u.leak,leak);gl.uniform1f(this.u.lt,lt);gl.uniform1f(this.u.hue,hue);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+}
+const FS2=`precision mediump float;varying vec2 v;uniform sampler2D tex,texB;uniform vec2 res,tilt,velA,velB;uniform float zv,rv,mixv,fade,time,leak,lt,hue;
+vec3 bgc=vec3(.035,.035,.18);
+vec3 S(vec2 u){
+ if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return bgc;
+ vec3 a=texture2D(tex,u).rgb;
+ if(mixv>0.)a=mix(a,texture2D(texB,u).rgb,mixv);
+ return a;}
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float blob(vec2 p,vec2 c,float r){vec2 d=p-c;return exp(-dot(d,d)/(r*r));}
+void main(){
+ vec2 F=vec2(.5,.48);vec2 p=v-F;p.x*=res.x/res.y;
+ float w=1.+tilt.x*p.x*.9+tilt.y*p.y*1.5;vec2 q=p/w;q.x*=res.y/res.x;vec2 u=q+F;
+ float edge=length((v-F)*vec2(1.,1.15));float r=smoothstep(.28,.75,edge)*7.+.25+leak*5.;
+ vec2 px=1./vec2(1920.,1080.);
+ vec2 d=(u-.5)*vec2(1.7778,1.);
+ vec2 mv=mix(velA,velB,mixv)+(u-F)*zv+vec2(-d.y/1.7778,d.x)*rv;
+ vec3 c=vec3(0.);float a0=h(v*res)*6.283;float jit=h(v*res+1.7);
+ for(int i=0;i<36;i++){float fi=float(i);float an=a0+fi*2.39996;
+  vec2 o=vec2(cos(an),sin(an))*sqrt((fi+.5)/36.)*r*px+mv*((fi+jit)/36.-.5);
+  vec2 ca=(u-.5)*(.002+smoothstep(.2,.7,edge)*.006);
+  c+=vec3(S(u+o+ca).r,S(u+o).g,S(u+o-ca).b);}
+ c/=36.;
+ vec3 gl=vec3(0.);for(int i=0;i<14;i++){float fi=float(i);float an=a0+fi*2.39996;gl+=S(u+vec2(cos(an),sin(an))*(7.+fi*2.4)*px);}
+ c+=max(gl/14.-.12,0.)*.55;
+ c+=vec3(.02,.03,.16)*blob(v,vec2(.1,.85),.55);
+ c*=1.-smoothstep(.45,.95,edge)*.5;
+ if(leak>0.){
+  vec2 a=vec2(v.x*1.6,v.y);
+  float wob=sin(a.x*4.+lt*3.)*.05+sin(a.y*6.-lt*2.5)*.04;
+  float k=blob(a,vec2(.6+.42*sin(lt*1.2),.62+wob),.5+wob)+blob(a,vec2(1.0+.38*cos(lt*1.05),.32-wob),.4)*.9+blob(a,vec2(.8+wob,.5),.25+leak*.35);
+  vec3 tint=hue<.5?vec3(.25,.55,1.):(hue<1.5?vec3(1.,.42,.06):vec3(1.,.2,.6));
+  vec3 L=tint*k*1.2+vec3(1.)*pow(max(k*leak-.5,0.),1.4)*1.3;
+  c=1.-(1.-c)*(1.-clamp(L*leak,0.,1.));
+ }
+ c+=(h(v*res+time)-.5)*.018;gl_FragColor=vec4(c*fade,1.);
+}`;
+/* ===== LirikCoding v3: Code Space (3D, terpisah dari v1/v2) ===== */
+const P3={mint:[94,242,194],amber:[255,196,87],coral:[255,118,132],sky:[116,200,255],lilac:[190,160,255]};
+const rgb3=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const F3=(s,w)=>`${w||400} ${s}px LCMono, 'Cascadia Code', monospace`;
+const rnd3=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x)};
+const sm3=x=>{x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10)};
+const SP3=1750,DIST3=1160,FOC3=1000;
+/* bentuk kode tiap jendela */
+const FORMS3=[
+ {file:'lirik.js',c:'mint',pre:['const rasa = await hati.dengar();'],open:'console.log(',q:'"',close:');',post:['// => tersampaikan']},
+ {file:'bash — terminal',c:'amber',pre:['$ git add perasaan.txt'],open:'$ git commit -m',q:'"',close:'',post:['[main a1f9c3e] 1 file changed','$ git push origin hati']},
+ {file:'rasa.json',c:'sky',pre:['{','  "judul": "untukmu",'],open:'  "lirik":',q:'"',close:'',post:['}']},
+ {file:'index.html',c:'coral',pre:['<main class="hati">'],open:'<h1>',q:'',close:'</h1>',post:['</main>']},
+ {file:'nada.py',c:'lilac',pre:['def nyanyikan(rindu):'],open:'    print(',q:'"',close:')',post:['    return True']},
+ {file:'style.css',c:'sky',pre:['.kamu::after {'],open:'  content:',q:'"',close:';',post:['  opacity: 1;','}']},
+ {file:'query.sql',c:'amber',pre:['SELECT perasaan FROM hati'],open:'WHERE lirik =',q:"'",close:';',post:['-- 1 row returned']},
+ {file:'untukKamu.ts',c:'mint',pre:['export function ingat() {'],open:'  return',q:'`',close:';',post:['}']},
+];
+function env3(buf,a,d){
+  const sr=buf.sampleRate,x=buf.getChannelData(0),hop=Math.floor(sr/60),N=Math.ceil(d*60)+2,e=new Float32Array(N),k=1-Math.exp(-2*Math.PI*160/sr);
+  let lp=0,o=Math.floor(a*sr);
+  for(let f=0;f<N;f++){let s=0;for(let i=0;i<hop;i++){lp+=k*((x[o+f*hop+i]||0)-lp);s+=lp*lp}e[f]=Math.sqrt(s/hop)}
+  const top=[...e].sort((p,q)=>p-q)[Math.floor(N*.95)]||1;let y=0;
+  for(let f=0;f<N;f++){const v=Math.min(1,e[f]/top);y+=(v-y)*(v>y?.09:.03);e[f]=y}
+  return e;
+}
+/* interpolasi kubik monoton: kamera tidak pernah patah arah */
+function pchip3(K){
+  const n=K.length,h=[],d=[],m=new Array(n).fill(0);
+  for(let i=0;i<n-1;i++){h[i]=K[i+1][0]-K[i][0];d[i]=(K[i+1][1]-K[i][1])/h[i]}
+  for(let i=1;i<n-1;i++)if(d[i-1]*d[i]>0){const w1=2*h[i]+h[i-1],w2=h[i]+2*h[i-1];m[i]=(w1+w2)/(w1/d[i-1]+w2/d[i])}
+  return t=>{
+    if(t<=K[0][0])return K[0][1];if(t>=K[n-1][0])return K[n-1][1];
+    let i=0;while(t>K[i+1][0])i++;
+    const s=(t-K[i][0])/h[i],s2=s*s,s3=s2*s;
+    return (2*s3-3*s2+1)*K[i][1]+(s3-2*s2+s)*h[i]*m[i]+(-2*s3+3*s2)*K[i+1][1]+(s3-s2)*h[i]*m[i+1];
+  };
+}
+function buildDoc3(lyrics,meta){
+  const cards=lyrics.map((L,i)=>{const span=Math.max(.3,L.end-L.start),text=L.text.trim();
+    return{i,text,form:FORMS3[i%FORMS3.length],start:L.start,t0:L.start+.05,td:Math.max(.25,Math.min(span*.74,text.length*.085)),gap:!!L.gap}});
+  const n=cards.length;
+  return{cards,n,file:meta.file||'untukKamu.ts',project:meta.project||'LIRIK CODING',fn:meta.fn||'untukKamu',env:null,path:null,pdur:0};
+}
+function path3(D,dur){
+  if(D.path&&D.pdur===dur)return D.path;
+  const K=[[0,-.8]];let pb=0;const C=D.cards,n=D.n;
+  for(let i=0;i<n;i++){
+    const c=C[i],a=Math.max(c.start+.24,pb+.22,i?0:.9),nextA=i+1<n?C[i+1].start+.24:1e9;
+    const b=Math.max(a+.16,Math.min(c.t0+c.td+.12,nextA-.72));
+    K.push([a,i],[b,i+.075]);pb=b;c.arrive=a;c.leave=b;
+  }
+  /* setelah baris terakhir: diam di jendela itu sampai video selesai */
+  K.push([Math.max(dur+.01,pb+.5),n?n-1+.11:0]);
+  D.pdur=dur;D.path=pchip3(K);return D.path;
+}
+const cx3=i=>i<0?0:230*Math.sin(i*2.1), cy3=i=>i<0?0:190*Math.sin(i*1.37);
+function cr3(f,s){const i=Math.floor(s),u=s-i,a=f(i-1),b=f(i),c=f(i+1),d=f(i+2);
+  return .5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u*u*u)}
+
+/* kamera mengikuti arah baca dengan satu lengkung halus (tidak membaca posisi per huruf) */
+function focus3(c,t){
+  const q=sm3((t-c.t0+.35)/(c.td+.9));
+  return[-55+110*q,26-52*q,q];
+}
+/* posisi kamera [x,y,z]: hanya fungsi halus, tanpa dorongan beat */
+function cam3(D,dur,t){
+  const s=path3(D,dur)(t);let fx=0,fy=0,fz=0;
+  for(let i=Math.max(0,Math.floor(s)-1);i<=Math.min(D.n-1,Math.floor(s)+1);i++){
+    const w=sm3(1-Math.abs(s-(i+.04))/.96);if(!w)continue;const f=focus3(D.cards[i],t);fx+=w*f[0];fy+=w*f[1];fz+=w*f[2];
+  }
+  return[cr3(cx3,s)+fx,cr3(cy3,s)+fy,s*SP3-DIST3+fz*55,s];
+}
+/* ---------- isi jendela (kanvas 1024x1024, transparan) ---------- */
+function wrap3(text,max){const out=[];let cur='';for(const w of text.split(/\s+/)){const n=cur?cur+' '+w:w;if(n.length>max&&cur){out.push(cur);cur=w}else cur=n}out.push(cur);return out}
+function card3(g,D,c,t){
+  g.clearRect(0,0,1024,1024);g.textBaseline='middle';g.textAlign='left';
+  const col=P3[c.form.c];
+  let size=70,lines=[];
+  if(!c.end){for(const[s,m]of[[70,19],[60,22],[50,26],[42,31]]){size=s;lines=wrap3(c.text,m);if(lines.length<=3&&lines.every(l=>l.length<=m))break;}}
+  const pre=c.end?[]:c.form.pre,post=c.end?[]:c.form.post,lh=size*1.35;
+  const H=c.end?520:110+pre.length*52+80+lines.length*lh+70+post.length*52+90;
+  const x=32,w=960,y=(1024-H)/2;
+  g.save();g.shadowColor=rgb3(col,.75);g.shadowBlur=34;g.fillStyle='rgba(8,24,29,.94)';g.beginPath();g.roundRect(x,y,w,H,30);g.fill();g.restore();
+  const gr=g.createLinearGradient(x,y,x+w,y+H);gr.addColorStop(0,rgb3(col,.95));gr.addColorStop(.5,rgb3(col,.18));gr.addColorStop(1,rgb3(col,.7));
+  g.strokeStyle=gr;g.lineWidth=3;g.beginPath();g.roundRect(x,y,w,H,30);g.stroke();
+  g.fillStyle='rgba(255,255,255,.04)';g.beginPath();g.roundRect(x+3,y+3,w-6,70,[28,28,0,0]);g.fill();
+  [P3.coral,P3.amber,P3.mint].forEach((q,i)=>{g.fillStyle=rgb3(q);g.beginPath();g.arc(x+40+i*36,y+38,10,0,7);g.fill()});
+  g.font=F3(28);g.fillStyle='#8fb0b4';g.fillText(c.form.file,x+165,y+39);
+  if(!c.end){g.textAlign='right';g.fillText(String(c.i+1).padStart(2,'0'),x+w-34,y+39);g.textAlign='left';}
+  if(c.end){
+    g.textAlign='center';g.font=F3(54,600);g.fillStyle=rgb3(col);g.fillText(D.fn+'()',512,y+190);
+    g.font=F3(36);g.fillStyle='#e8fbf6';g.fillText('✓ lagu selesai dijalankan',512,y+285);
+    g.fillStyle='#8fb0b4';g.fillText('process exited with code 0',512,y+360);g.textAlign='left';return;
+  }
+  let yy=y+128;g.font=F3(32);g.fillStyle='#6f9296';for(const s of pre){g.fillText(s,x+50,yy);yy+=52}
+  g.font=F3(36,600);g.fillStyle=rgb3(col);g.fillText(c.form.open,x+50,yy+14);yy+=92;
+  /* lirik: kata yang sedang dinyanyikan disorot */
+  const total=lines.join(' ').length,pos=Math.max(0,Math.min(total,(t-c.t0)/c.td*total)),n=Math.floor(pos+(t>=c.t0?.999:0));
+  let off=0,cur=null;g.font=F3(size,600);const cw=g.measureText('M').width;
+  lines.forEach((l,li)=>{
+    const lx=x+78,ly=yy+li*lh;
+    if(li===0){g.fillStyle=rgb3(col,.9);g.fillText(c.form.q,lx-cw,ly)}
+    let p=0;for(const wd of l.split(' ')){
+      const a=off+p,b=a+wd.length,vis=Math.max(0,Math.min(wd.length,n-a));
+      const singing=n>a&&n<=b+1&&n<total+1&&t<c.t0+c.td+.25;
+      if(vis){
+        if(singing){g.fillStyle=rgb3(col,.2);g.beginPath();g.roundRect(lx+p*cw-9,ly-size*.62,wd.length*cw+18,size*1.24,12);g.fill();}
+        g.save();if(singing){g.shadowColor=rgb3(col);g.shadowBlur=26;}
+        g.fillStyle=singing?'#ffffff':'#d9eeea';g.fillText(wd.slice(0,vis),lx+p*cw,ly);g.restore();
+        cur=[lx+(p+vis)*cw,ly];
+      }
+      p+=wd.length+1;
+    }
+    if(li===lines.length-1&&n>=total){g.fillStyle=rgb3(col,.9);g.fillText(c.form.q,lx+l.length*cw,ly)}
+    off+=l.length+1;
+  });
+  if(n>0&&(n<total||Math.floor(t*2.4)%2===0)&&cur){g.fillStyle=rgb3(col);g.shadowColor=rgb3(col);g.shadowBlur=18;g.fillRect(cur[0]+4,cur[1]-size*.55,8,size*1.1);g.shadowBlur=0;}
+  if(n<=0){g.fillStyle=rgb3(col,.14);lines.forEach((l,li)=>{g.beginPath();g.roundRect(x+78,yy+li*lh-size*.3,l.length*cw,size*.6,10);g.fill()})}
+  yy+=lines.length*lh;
+  g.font=F3(36,600);g.fillStyle=rgb3(col);g.fillText(c.form.close,x+50,yy+6);yy+=70;
+  g.font=F3(32);g.fillStyle='#6f9296';for(const s of post){g.fillText(s,x+50,yy);yy+=52}
+  /* bar progres baris */
+  g.fillStyle='rgba(255,255,255,.08)';g.fillRect(x+50,y+H-42,w-100,6);g.fillStyle=rgb3(col);g.fillRect(x+50,y+H-42,(w-100)*(total?n/total:0),6);
+}
+
+/* ---------- WebGL2 ---------- */
+const QV3=`#version 300 es
+in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const BG3=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform vec3 cam;uniform float roll,beat,time,asp;uniform vec3 tint;
+float line(float x){float w=fwidth(x);return (1.-smoothstep(0.,w*1.8,abs(fract(x+.5)-.5)))*(1.-smoothstep(.15,.6,w));}
+void main(){
+ vec2 p=(v-.5)*vec2(1080.,1080./asp)/1000.;
+ float c=cos(roll),s=sin(roll);p=mat2(c,s,-s,c)*p;
+ vec3 col=mix(vec3(.008,.03,.04),vec3(.015,.075,.085),exp(-p.y*p.y*5.));
+ col+=tint*exp(-dot(p,p)*3.2)*(.09+beat*.035);
+ if(abs(p.y)>.02){
+  float h=p.y<0.?(cam.y+900.):(1500.-cam.y);
+  float d=h/abs(p.y);
+  vec2 w=vec2(cam.x+p.x*d,cam.z+d)/420.;
+  float g=max(line(w.x),line(w.y));
+  float fog=exp(-d/6500.);
+  col+=tint*g*fog*(p.y<0.?.55:.16)*(.8+beat*.25);
+ }
+ o=vec4(col,1.);
+}`;
+const SV3=`#version 300 es
+in vec2 p;uniform mat3 rot;uniform vec3 pos;uniform vec2 size;uniform float roll,asp;uniform vec4 uvr;out vec2 uv;
+void main(){
+ vec3 w=rot*vec3(p*size*.5,0.)+pos;
+ float c=cos(roll),s=sin(roll);vec2 q=mat2(c,-s,s,c)*w.xy;
+ uv=uvr.xy+(p*.5+.5)*uvr.zw;
+ float z=w.z;
+ gl_Position=vec4(q.x*1000./540.,q.y*1000./540.*asp,(z-20.)/(z+20.)*z*.999,z);
+}`;
+const SF3=`#version 300 es
+precision mediump float;in vec2 uv;out vec4 o;uniform sampler2D tex;uniform float alpha,bias,gain;
+void main(){vec4 c=texture(tex,uv,bias);o=vec4(c.rgb*gain,c.a)*alpha;}`;
+const COPY3=`#version 300 es
+precision mediump float;in vec2 v;out vec4 o;uniform sampler2D tex;uniform float w;
+void main(){o=texture(tex,v)*w;}`;
+const POST3=`#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D tex;uniform float fade,time,beat,prog;uniform vec3 tint;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ vec2 d=v-.5;float r=dot(d,d);vec2 ca=d*r*.012;
+ vec3 c=vec3(texture(tex,v+ca).r,texture(tex,v).g,texture(tex,v-ca).b);
+ vec3 bl=vec3(0.);
+ for(int i=0;i<8;i++){float a=float(i)*.785;vec2 k=vec2(cos(a),sin(a)*.5625);
+  bl+=textureLod(tex,v+k*.012,3.5).rgb+textureLod(tex,v+k*.035,5.).rgb;}
+ c+=max(bl/16.-.07,0.)*(.85+beat*.12);
+ c*=1.-r*1.05;
+ if(v.y<.006&&v.x<prog)c=tint;
+ c+=(h(v*913.)-.5)*.006;o=vec4(c*fade,1.);
+}`;
+class Renderer3{
+  constructor(cv){
+    this.cv=cv;const gl=this.gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});
+    if(!gl)return;
+    const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
+    const prog=(vs,fs,names)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);const u={p};names.split(' ').forEach(n=>u[n]=gl.getUniformLocation(p,n));return u};
+    this.bg=prog(QV3,BG3,'cam roll beat time asp tint');
+    this.sp=prog(SV3,SF3,'rot pos size roll asp uvr tex alpha bias gain');
+    this.copy=prog(QV3,COPY3,'tex w');this.post=prog(QV3,POST3,'tex fade time beat prog tint');
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    this.cc=document.createElement('canvas');this.cc.width=this.cc.height=1536;this.g=this.cc.getContext('2d');this.g.setTransform(1.5,0,0,1.5,0,0);
+    this.cards=new Map();this.doc=null;
+    /* simbol kode beterbangan */
+    const a=document.createElement('canvas');a.width=1024;a.height=128;const g=a.getContext('2d');g.textAlign='center';g.textBaseline='middle';g.font=F3(56,600);
+    ['{ }',';','=>','</>','( )','#','&&','[ ]'].forEach((s,i)=>{g.fillStyle=rgb3(Object.values(P3)[i%5]);g.shadowColor=g.fillStyle;g.shadowBlur=18;g.fillText(s,i*128+64,64)});
+    this.glyph=this.tex();this.upload(this.glyph,a);
+    this.acc=this.target();this.scene=this.target();
+  }
+  tex(){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t}
+  upload(t,src){const gl=this.gl;gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D)}
+  target(){const gl=this.gl,t=this.tex(),f=gl.createFramebuffer();return{t,f,w:0,h:0}}
+  fit(o,w,h){const gl=this.gl;if(o.w===w&&o.h===h)return;o.w=w;o.h=h;gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,o.t,0)}
+  size(w,h){if(this.cv.width!==w||this.cv.height!==h){this.cv.width=w;this.cv.height=h}}
+  card(D,c,t){
+    let e=this.cards.get(c.i);
+    if(!e){e={t:this.tex(),key:null};this.cards.set(c.i,e)}
+    const len=c.end?0:c.text.length, n=c.end?0:Math.max(0,Math.min(len+2,Math.ceil((t-c.t0)/c.td*len)));
+    const key=n+'|'+(n>0?Math.floor(t*2.4)%2:0)+'|'+(t<c.t0+c.td+.25);
+    if(e.key!==key){e.key=key;card3(this.g,D,c,t);this.upload(e.t,this.cc)}
+    return e.t;
+  }
+  scene3(D,dur,t,W,H){
+    const gl=this.gl,path=path3(D,dur),s=path(t),asp=W/H;
+    const beat=D.env?D.env[Math.max(0,Math.min(D.env.length-1,Math.round(t*60)))]:0;
+    const [camx,camy,camz]=cam3(D,dur,t),cam=[camx,camy,camz];
+    let roll=.045*Math.sin(s*2.1);
+    /* bait baru: kamera berputar satu lingkaran penuh selama terbang */
+    for(let i=1;i<D.n;i++){const c=D.cards[i];if(c.gap&&c.arrive-D.cards[i-1].leave>=1)roll+=2*Math.PI*sm3((s-(i-1+.075))/.925)}
+    const near=Math.max(0,Math.min(D.n-1,Math.round(s))),col=P3[D.cards[near]?.form.c||'mint'];
+    const a=Math.max(0,Math.min(D.n-1,Math.floor(s))),b=Math.max(0,Math.min(D.n-1,a+1)),u=s-Math.floor(s),ca=P3[D.cards[a]?.form.c||'mint'],cb=P3[D.cards[b]?.form.c||'mint'];
+    const tint=ca.map((v,k)=>(v+(cb[k]-v)*sm3(u))/255);
+    gl.disable(gl.BLEND);gl.useProgram(this.bg.p);
+    gl.uniform3f(this.bg.cam,...cam);gl.uniform1f(this.bg.roll,roll);gl.uniform1f(this.bg.beat,beat);gl.uniform1f(this.bg.time,t);gl.uniform1f(this.bg.asp,asp);gl.uniform3f(this.bg.tint,...tint);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    const P=this.sp;gl.useProgram(P.p);gl.uniform1i(P.tex,0);gl.uniform1f(P.roll,roll);gl.uniform1f(P.asp,asp);
+    const quad=(tex,pos,size,yaw,pit,rz,alpha,bias,uvr,gain)=>{
+      const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),cz=Math.cos(rz),sz=Math.sin(rz);
+      /* kolom matriks: yaw * pitch * putar */
+      gl.uniformMatrix3fv(P.rot,false,[cy*cz+sy*sp*sz,cp*sz,-sy*cz+cy*sp*sz,-cy*sz+sy*sp*cz,cp*cz,sy*sz+cy*sp*cz,sy*cp,-sp,cy*cp]);
+      gl.uniform3f(P.pos,...pos);gl.uniform2f(P.size,...size);gl.uniform1f(P.alpha,alpha);gl.uniform1f(P.bias,bias);gl.uniform4f(P.uvr,...uvr);gl.uniform1f(P.gain,gain);
+      gl.bindTexture(gl.TEXTURE_2D,tex);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    };
+    /* daftar objek, digambar dari jauh ke dekat */
+    const items=[];
+    const first=Math.floor((cam[2])/340);
+    for(let k=first;k<first+22;k++){
+      const x=(rnd3(k)-.5)*2600,y=(rnd3(k+50)-.5)*3200,z=k*340+rnd3(k+9)*300-cam[2];
+      if(z<60||Math.abs(x)<520&&Math.abs(y)<600)continue;
+      items.push({z,f:()=>quad(this.glyph,[x-cam[0],y-cam[1],z],[120,120],Math.sin(t*.4+k)*.6,0,Math.sin(t*.3+k*2)*.3,.5*Math.min(1,(z-60)/600)*Math.max(0,1-z/7000),Math.min(3,Math.abs(z-DIST3)/1300),[(k&7)/8,0,.125,1],1)});
+    }
+    for(let i=Math.max(0,a-1);i<=Math.min(D.n-1,a+3);i++){
+      const c=D.cards[i];
+      const z=i*SP3-cam[2];if(z<60)continue;
+      const off=Math.min(1,Math.abs(i+.03-s));
+      const alpha=sm3((z-260)/650)*(1-sm3((z-2200)/3800))*(i>s+.5?.55+.45*sm3((s-i+1)/1):1);
+      if(alpha<.004)continue;
+      const tx=this.card(D,c,t);
+      const yaw=(i%2?1:-1)*(.05+.42*sm3(off))+Math.sin(t*.35+i)*.02, pit=Math.sin(i*1.9)*.28*sm3(off)
+      const sc=1000;
+      items.push({z,f:()=>quad(tx,[cx3(i)-cam[0],cy3(i)-cam[1],z],[sc,sc],yaw,pit,Math.sin(i*3.3)*.09*sm3(off),alpha,Math.max(-.35,Math.min(3,(z-DIST3-150)/800)),[0,0,1,1],1)});
+    }
+    items.sort((p,q)=>q.z-p.z).forEach(o=>o.f());
+    return{beat,tint,s};
+  }
+  draw(D,_cam,t,dur){
+    const gl=this.gl,W=this.cv.width,H=this.cv.height;
+    if(!gl){const g=this.cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.font=F3(20);g.fillText('v3 butuh WebGL2',20,40);return}
+    if(this.doc!==D){this.cards.forEach(e=>gl.deleteTexture(e.t));this.cards.clear();this.doc=D}
+    this.fit(this.scene,W,H);this.fit(this.acc,W,H);
+    const path=path3(D,dur),speed=Math.abs(path(t+1/120)-path(t-1/120))*60;
+    /* buang tekstur jendela yang sudah jauh */
+    const here=path(t);this.cards.forEach((e,i)=>{if(Math.abs(i-here)>5){gl.deleteTexture(e.t);this.cards.delete(i)}});
+    /* motion blur: rata-rata beberapa sub-frame hanya saat kamera cepat */
+    const K=speed>.45?Math.min(7,2+Math.round(speed*2)):1;
+    gl.viewport(0,0,W,H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.acc.f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    let info;
+    for(let k=0;k<K;k++){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.scene.f);
+      info=this.scene3(D,dur,t+(K>1?(k/(K-1)-.5)/100:0),W,H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.acc.f);gl.blendFunc(gl.ONE,gl.ONE);
+      gl.useProgram(this.copy.p);gl.uniform1i(this.copy.tex,0);gl.uniform1f(this.copy.w,1/K);gl.bindTexture(gl.TEXTURE_2D,this.scene.t);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }
+    gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.useProgram(this.post.p);gl.bindTexture(gl.TEXTURE_2D,this.acc.t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.uniform1i(this.post.tex,0);gl.uniform1f(this.post.fade,Math.min(sm3(t/.7),sm3((dur-t)/.8)));gl.uniform1f(this.post.time,(t*7.13)%1);
+    gl.uniform1f(this.post.beat,info.beat);gl.uniform1f(this.post.prog,Math.min(1,t/dur));gl.uniform3f(this.post.tint,...info.tint);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+}
 
 /* ===== UI ===== */
 const $=id=>document.getElementById(id);
@@ -2269,7 +2882,19 @@ const inClaude=!!window.claude;
 let audio=null,buffer=null,isDemo=true,lyrics=[],doc=null,cam=null,playing=false,t=0,t0=0,node=null,busy=false,downloads=null,fileBase='lirikcoding';
 const AC=window.AudioContext||window.webkitAudioContext;
 const actx=()=>audio||(audio=new AC({sampleRate:48000}));
-const R=new Renderer($('view'));
+const R1=new Renderer($('view'));let R2=null,R3=null,R=R1,ver=1;
+const size2=()=>ver===2?[960,540]:[540,960];
+function setVersion(v){
+  if(busy||tap)return;stop();ver=v;
+  if(v===2&&!R2)R2=new Renderer2($('view2'));
+  if(v===3&&!R3)R3=new Renderer3($('view3'));
+  R=v===2?R2:v===3?R3:R1;$('view').hidden=v!==1;$('view2').hidden=v!==2;$('view3').hidden=v!==3;document.body.classList.toggle('v2',v===2);
+  $('v1').setAttribute('aria-pressed',v===1);$('v2').setAttribute('aria-pressed',v===2);$('v3').setAttribute('aria-pressed',v===3);
+  $('res').options[0].textContent=v===2?'HD 1920×1080 · 30fps · MP4':v===3?'HD 1080×1920 · 60fps · MP4':'HD 1080×1920 · 30fps · MP4';
+  $('res').options[1].textContent=v===2?'1280×720 (HP lemah)':'720×1280 (HP lemah)';
+  $('expBox').hidden=true;last=null;rebuild();
+}
+$('v1').onclick=()=>setVersion(1);$('v2').onclick=()=>setVersion(2);$('v3').onclick=()=>setVersion(3);
 if(inClaude&&window.claude.use)window.claude.use('downloads').then(d=>downloads=d);
 
 /* musik contoh buatan sendiri */
@@ -2317,8 +2942,8 @@ function timed(){
 function rebuild(){
   if(!buffer)return;
   lyrics=timed();
-  doc=buildDoc(lyrics,{file:$('file').value.trim(),fn:$('fn').value.trim().replace(/\W/g,''),project:$('proj').value.trim()});
-  cam=buildCamera(doc,dur());
+  doc=(ver===3?buildDoc3:ver===2?buildDoc2:buildDoc)(lyrics,{file:$('file').value.trim(),fn:$('fn').value.trim().replace(/\W/g,''),project:$('proj').value.trim()});
+  cam=ver===1?buildCamera(doc,dur()):null;if(ver===3)doc.env=env3(buffer,clipA(),dur());
   $('seek').max=dur();if(t>dur())t=0;
   const P=parseLyrics(),synced=P.length&&P.every(p=>p.at!=null);
   $('sync').textContent=!P.length?'Lirik masih kosong.':synced?`✓ ${P.length} baris sudah punya waktu`:`Waktu masih perkiraan. Pakai “Sinkron ketuk” supaya pas dengan suara.`;
@@ -2327,7 +2952,7 @@ function rebuild(){
 const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(2).padStart(5,'0')}`;
 
 /* ---------- pratinjau ---------- */
-function preview(){R.size(540,960)}
+function preview(){R.size(...size2())}
 function frame(){if(!doc||busy)return;preview();R.draw(doc,cam,t,dur()+(playing?0:99));$('seek').value=t;$('clock').textContent=`${t.toFixed(1)} / ${dur().toFixed(1)} dtk`;}
 function stop(){playing=false;if(node){try{node.stop()}catch(e){}node=null}$('play').textContent='▶ Putar';}
 async function start(from,off){
@@ -2339,7 +2964,7 @@ function loop(){
   if(playing&&!busy){
     const c=actx();
     if(tap){const s=c.currentTime-t0;$('tapTime').textContent=fmt(s);if(s>=buffer.duration)endTap();}
-    else{t=c.currentTime-t0;if(t>=dur()){stop();t=0;}R.size(540,960);R.draw(doc,cam,t,dur());$('seek').value=t;$('clock').textContent=`${t.toFixed(1)} / ${dur().toFixed(1)} dtk`;}
+    else{t=c.currentTime-t0;if(t>=dur()){stop();t=0;}R.size(...size2());R.draw(doc,cam,t,dur());$('seek').value=t;$('clock').textContent=`${t.toFixed(1)} / ${dur().toFixed(1)} dtk`;}
   }
   requestAnimationFrame(loop);
 }
@@ -2368,7 +2993,7 @@ $('tapDone').onclick=endTap;
 /* ---------- lirik otomatis (Whisper di browser) ---------- */
 if(inClaude){$('auto').disabled=true;$('autoNote').textContent='Lirik otomatis tidak bisa jalan di halaman ini. Buka file LirikCoding.html di Chrome untuk memakainya.';}
 $('auto').onclick=async()=>{
-  if(busy)return;if(isDemo){$('autoNote').textContent='Upload MP3 kamu dulu.';return}
+  if(busy)return;if(isDemo){$('autoNote').textContent='Upload lagu atau videomu dulu.';return}
   busy=true;stop();const note=$('autoNote');$('auto').disabled=true;
   try{
     note.textContent='Memuat model (pertama kali ±150 MB, butuh internet)…';
@@ -2396,7 +3021,7 @@ async function load(f){
     if(isDemo){$('lyr').value='';isDemo=false;}
     $('cA').value=0;$('cB').value=buffer.duration.toFixed(1);$('fname').textContent=`${f.name} · ${buffer.duration.toFixed(1)} dtk`;t=0;rebuild();
     $('lyr').placeholder='Tulis lirik di sini, satu baris per kalimat.\nBaris kosong = bait baru.';
-  }catch(e){$('fname').textContent='File ini tidak bisa dibaca sebagai audio. Coba MP3 lain.';}
+  }catch(e){$('fname').textContent='Audio dari file ini tidak bisa dibaca. Coba MP3, atau MP4 yang ada suaranya.';}
 }
 $('mp3').onchange=e=>load(e.target.files[0]);
 const drop=$('drop');drop.ondragover=e=>{e.preventDefault()};drop.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -2406,7 +3031,7 @@ const drop=$('drop');drop.ondragover=e=>{e.preventDefault()};drop.ondrop=e=>{e.p
 let cancel=false;
 $('cancel').onclick=()=>cancel=true;
 async function pickVideo(w,h,fps,br){
-  for(const[c,m]of[['avc1.640028','avc'],['avc1.4d0028','avc'],['avc1.42002a','avc'],['vp09.00.40.08','vp9']]){
+  for(const[c,m]of[...(fps>30?[['avc1.64002a','avc'],['avc1.4d002a','avc']]:[]),['avc1.640028','avc'],['avc1.4d0028','avc'],['avc1.42002a','avc'],['vp09.00.40.08','vp9']]){
     const cfg={codec:c,width:w,height:h,framerate:fps,bitrate:br};
     try{if((await VideoEncoder.isConfigSupported(cfg)).supported)return{cfg,m}}catch(e){}
   }return null;
@@ -2434,7 +3059,7 @@ async function exportFast(W,H,fps){
   for(let f=0;f<N;f++){
     if(cancel||err)break;
     R.draw(doc,cam,f/fps,D);
-    const vf=new VideoFrame($('view'),{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(vf,{keyFrame:f%(fps*2)===0});vf.close();
+    const vf=new VideoFrame(R.cv,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(vf,{keyFrame:f%(fps*2)===0});vf.close();
     while(ve.encodeQueueSize>4&&!err)await sleep(4);
     if(f%6===0){progress(f/N,`Merender ${Math.round(f/N*100)}% — biarkan tab ini terbuka`);await sleep(0);}
   }
@@ -2447,7 +3072,7 @@ async function exportRealtime(W,H,fps){
   if(!window.MediaRecorder)throw new Error('browser ini tidak bisa merekam video');
   const type=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
   R.size(W,H);const c=actx();await c.resume();const dest=c.createMediaStreamDestination(),src=c.createBufferSource();src.buffer=buffer;src.connect(dest);
-  const stream=$('view').captureStream(fps);dest.stream.getAudioTracks().forEach(x=>stream.addTrack(x));
+  const stream=R.cv.captureStream(fps);dest.stream.getAudioTracks().forEach(x=>stream.addTrack(x));
   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12e6}),parts=[];rec.ondataavailable=e=>parts.push(e.data);
   const done=new Promise(r=>rec.onstop=r),D=dur();R.draw(doc,cam,0,D);rec.start(500);src.start(0,clipA());const st=c.currentTime;
   await new Promise(res=>{const f=()=>{const s=c.currentTime-st;if(s>=D||cancel)return res();R.draw(doc,cam,s,D);progress(s/D,'Merekam (waktu nyata) — jangan pindah tab');requestAnimationFrame(f)};f()});
@@ -2456,7 +3081,7 @@ async function exportRealtime(W,H,fps){
 }
 let last=null;
 async function save(){
-  if(!last)return;const name=`${fileBase}-lirikcoding.${last.ext}`;
+  if(!last)return;const name=`${fileBase}-lirikcoding${ver>1?'-v'+ver:''}.${last.ext}`;
   if(inClaude){
     if(!downloads){$('expMsg').textContent='Halaman ini tidak bisa menyimpan file. Buka LirikCoding.html di Chrome.';return}
     try{await downloads.save({filename:name,data:last.blob});$('expMsg').textContent='Tersimpan: '+name}catch(e){$('expMsg').textContent='Belum tersimpan ('+e.code+'). Tekan “Simpan lagi”.'}
@@ -2466,7 +3091,7 @@ $('again').onclick=save;
 $('dl').onclick=async()=>{
   if(busy||tap||!doc)return;if(!lyrics.length){$('expMsg').textContent='Isi liriknya dulu.';return}
   stop();busy=true;cancel=false;last=null;$('dl').disabled=true;$('cancel').hidden=false;$('again').hidden=true;$('expBox').hidden=false;
-  const W=+$('res').value,H=W*16/9,fps=30;
+  const q=+$('res').value,W=ver===2?q*16/9:q,H=ver===2?q:q*16/9,fps=ver===3?60:30;
   try{
     await document.fonts.load(FONT(600));
     let out=window.VideoEncoder?await exportFast(W,H,fps):null;
